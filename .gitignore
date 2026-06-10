@@ -1,0 +1,10 @@
+/.idea/
+/build/
+/buildroot/
+/downloads/
+/log/
+/pkgroot/
+/source/
+/vendor/
+/spc
+/.phpunit.cache/

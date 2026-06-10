@@ -1,0 +1,4 @@
+php-version: 8.4
+extensions: phar,zlib,openssl,curl,mbstring,iconv
+sapi:
+  - micro
