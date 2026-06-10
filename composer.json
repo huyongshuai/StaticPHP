@@ -5,7 +5,9 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "symfony/console": "^7.4"
+        "symfony/console": "^7.4",
+        "symfony/http-client": "^7.4",
+        "symfony/mime": "^7.4"
     },
     "autoload": {
         "psr-4": {

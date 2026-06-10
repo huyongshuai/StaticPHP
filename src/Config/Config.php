@@ -90,9 +90,6 @@ final readonly class Config
         if ($this->watchDirectory === '' || ! is_dir($this->watchDirectory)) {
             throw new \RuntimeException("Watch directory does not exist: {$this->watchDirectory}");
         }
-        if (! in_array('curl', get_loaded_extensions(), true)) {
-            throw new \RuntimeException('The curl extension is required.');
-        }
         if (! in_array('pdo_sqlite', get_loaded_extensions(), true)) {
             throw new \RuntimeException('The pdo_sqlite extension is required.');
         }
