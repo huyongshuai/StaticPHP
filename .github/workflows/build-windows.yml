@@ -1,0 +1,87 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: curl, fileinfo, mbstring, openssl, pdo_sqlite, phar, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Enable MSVC build environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Check code style
+        run: composer lint
+
+      - name: Run tests
+        run: composer test
+
+      - name: Build application PHAR
+        run: php -d phar.readonly=0 tools/build-phar.php
+
+      - name: Download static-php-cli
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            -Uri "https://dl.static-php.dev/static-php-cli/spc-bin/nightly/spc-windows-x64.exe" `
+            -OutFile "spc.exe"
+          .\spc.exe --version
+
+      - name: Cache Static PHP downloads
+        uses: actions/cache@v4
+        with:
+          path: downloads
+          key: static-php-v2-windows-x64-${{ hashFiles('craft.yml') }}
+
+      - name: Build Windows PHP Micro runtime
+        run: .\spc.exe craft --debug
+
+      - name: Build Windows executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          .\spc.exe micro:combine build/app.phar `
+            --with-micro=buildroot/bin/micro.sfx `
+            --output=dist/file-uploader.exe
+          Copy-Item resources/uploader.example.json dist/uploader.example.json
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          .\dist\file-uploader.exe --version
+          .\dist\file-uploader.exe list --raw
+          $hash = (Get-FileHash .\dist\file-uploader.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  file-uploader.exe" | Set-Content -Encoding ascii .\dist\SHA256SUMS.txt
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: file-uploader-windows-x64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
