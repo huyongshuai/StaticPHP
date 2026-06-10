@@ -1,4 +1,4 @@
-php-version: 8.4
+php-version: 8.3
 extensions: phar,zlib,openssl,curl,mbstring,iconv,pdo_sqlite,sqlite3,fileinfo
 sapi:
   - micro
