@@ -62,6 +62,8 @@ jobs:
           key: static-php-v2-windows-x64-${{ hashFiles('craft.yml') }}
 
       - name: Build Windows PHP Micro runtime
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: .\spc.exe craft --debug
 
       - name: Build Windows executable
