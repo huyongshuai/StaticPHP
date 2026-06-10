@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Scanner;
+
+use App\Config\Config;
+use DateInterval;
+use DateTimeImmutable;
+use DateTimeZone;
+
+final class FileScanner
+{
+    public function __construct(private readonly Config $config) {}
+
+    /**
+     * @return list<FileCandidate>
+     *
+     * @throws \DateInvalidTimeZoneException
+     */
+    public function scan(?int $lastScanAt, ?int $now = null): array
+    {
+        $now ??= time();
+        $timezone = new DateTimeZone($this->config->timezone);
+        // A file named for 12:00 becomes eligible after 13:00 plus the configured delay.
+        $endInstant = (new DateTimeImmutable(
+            '@'.($now - 3600 - $this->config->uploadDelayMinutes * 60)
+        ))
+            ->setTimezone($timezone);
+        $end = $endInstant->setTime((int) $endInstant->format('H'), 0);
+
+        $initialStart = $now - $this->config->initialLookbackHours * 3600;
+        $resumeStart = $lastScanAt === null
+            ? $initialStart
+            : $lastScanAt - $this->config->overlapHours * 3600;
+        $boundedStart = max($resumeStart, $now - $this->config->maxBackfillHours * 3600);
+        $startInstant = (new DateTimeImmutable('@'.$boundedStart))->setTimezone($timezone);
+        $start = $startInstant->setTime((int) $startInstant->format('H'), 0);
+
+        $files = [];
+        for ($hour = $start; $hour <= $end; $hour = $hour->add(new DateInterval('PT1H'))) {
+            $timestamp = $hour->format('YmdH');
+            $glob = $this->config->watchDirectory.DIRECTORY_SEPARATOR
+                .$this->config->filenamePrefix.$timestamp.$this->config->filenameSuffixGlob;
+
+            foreach (glob($glob, GLOB_NOSORT) ?: [] as $path) {
+                if (! is_file($path)) {
+                    continue;
+                }
+
+                $modifiedAt = (int) filemtime($path);
+                if ($modifiedAt > $now - $this->config->minimumFileAgeSeconds) {
+                    continue;
+                }
+
+                $name = basename($path);
+                $offset = strlen($this->config->filenamePrefix);
+                if (substr($name, $offset, 10) !== $timestamp) {
+                    continue;
+                }
+
+                $files[$path] = new FileCandidate(
+                    $path,
+                    $name,
+                    (int) filesize($path),
+                    $modifiedAt,
+                    $hour->getTimestamp(),
+                );
+            }
+        }
+
+        uasort($files, static fn (FileCandidate $left, FileCandidate $right): int => [$left->fileTimestamp, $left->name] <=> [$right->fileTimestamp, $right->name]
+        );
+
+        return array_values($files);
+    }
+}

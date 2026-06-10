@@ -1,0 +1,12 @@
+{
+    "preset": "laravel",
+    "exclude": [
+        "build",
+        "buildroot",
+        "downloads",
+        "log",
+        "pkgroot",
+        "source",
+        "vendor"
+    ]
+}

@@ -1,10 +1,13 @@
-.PHONY: install run phar runtime executable clean
+.PHONY: install run test phar runtime executable clean
 
 install:
 	composer install
 
 run:
-	php bin/app hello StaticPHP
+	php bin/app run --config=uploader.json
+
+test:
+	composer test
 
 phar:
 	composer build:phar

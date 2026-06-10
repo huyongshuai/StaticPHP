@@ -1,10 +1,11 @@
 {
     "name": "rain/static-php-cli-app",
-    "description": "A minimal CLI application packaged with static-php-cli.",
+    "description": "A scheduled cross-platform file uploader with SQLite state.",
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": "^8.2"
+        "php": "^8.2",
+        "symfony/console": "^7.4"
     },
     "autoload": {
         "psr-4": {
@@ -13,6 +14,20 @@
     },
     "scripts": {
         "cli": "@php bin/app",
-        "build:phar": "@php -d phar.readonly=0 tools/build-phar.php"
+        "build:phar": "@php -d phar.readonly=0 tools/build-phar.php",
+        "format": "pint",
+        "lint": "pint --test",
+        "test": "pest",
+        "test:unit": "pest tests/Unit",
+        "test:feature": "pest tests/Feature"
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.8",
+        "laravel/pint": "^1.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
     }
 }

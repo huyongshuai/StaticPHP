@@ -1,52 +1,235 @@
-# Static PHP CLI App
+# File Uploader
 
-A minimal PHP CLI application that can be packaged as:
+一个可打包为单文件程序的跨平台定时文件上传工具。
 
-1. A portable PHAR requiring PHP on the target machine.
-2. A standalone executable containing the PHP runtime and application code.
+主要能力：
 
-## Local development
+- 使用 Symfony Console 7.4 定义命令、选项、帮助和标准退出码。
+- Linux 使用 `crontab` 定时运行。
+- Windows 使用任务计划程序 `schtasks` 定时运行。
+- 根据文件名中的 `年月日时`（`YmdH`）按小时窗口查找文件。
+- 使用 SQLite 记录文件指纹、上传状态、重试次数和 HTTP 响应。
+- 使用 HTTP `multipart/form-data` 上传文件。
+- 使用进程锁防止定时任务重叠执行。
+
+## 文件命名
+
+默认文件名必须以十位时间开头：
+
+```text
+2026061012.zip
+2026061012-report.csv
+```
+
+也可以通过 `filename_prefix` 支持固定前缀：
+
+```json
+{
+    "filename_prefix": "camera-"
+}
+```
+
+此时会查找：
+
+```text
+camera-2026061012.mp4
+```
+
+扫描器不会遍历并处理全部历史文件。它根据 SQLite 中的上次扫描时间生成小时
+前缀，例如 `2026061010*`、`2026061011*`，只查询配置窗口中的文件。
+
+## 开始使用
 
 ```bash
 composer install
-php bin/app help
-php bin/app hello Rain
+php bin/app init
+mkdir files
 ```
 
-## Build a PHAR
+Symfony Console 提供统一的命令帮助：
 
 ```bash
+php bin/app list
+php bin/app run --help
+php bin/app status --help
+```
+
+编辑生成的 `uploader.json`：
+
+```json
+{
+    "watch": {
+        "directory": "./files",
+        "filename_prefix": "",
+        "filename_suffix_glob": "*",
+        "timezone": "Asia/Shanghai",
+        "initial_lookback_hours": 24,
+        "overlap_hours": 2,
+        "max_backfill_hours": 168,
+        "upload_delay_minutes": 10,
+        "minimum_file_age_seconds": 60
+    },
+    "state": {
+        "database": "./data/uploads.sqlite",
+        "lock": "./data/uploader.lock"
+    },
+    "http": {
+        "url": "https://example.com/api/upload",
+        "file_field": "file",
+        "headers": {
+            "Authorization": "Bearer replace-me"
+        },
+        "fields": {
+            "source": "machine-01"
+        },
+        "connect_timeout_seconds": 10,
+        "timeout_seconds": 120,
+        "success_status_codes": [200, 201, 204]
+    },
+    "retry": {
+        "max_attempts": 5,
+        "delay_seconds": 300
+    }
+}
+```
+
+先执行模拟扫描：
+
+```bash
+php bin/app run --config=uploader.json --dry-run
+```
+
+正式上传：
+
+```bash
+php bin/app run --config=uploader.json
+php bin/app status --config=uploader.json
+```
+
+## 时间窗口
+
+- `initial_lookback_hours`：数据库为空时向前扫描多少小时。
+- `overlap_hours`：每次从上次扫描时间向前重叠，避免边界遗漏。
+- `max_backfill_hours`：程序长期停机后最多回查多少小时。
+- `upload_delay_minutes`：一个小时结束后再等待多少分钟才处理该小时。
+- `minimum_file_age_seconds`：文件最后修改后至少等待多久，避免上传写入中的文件。
+
+例如当前时间为 `13:15`，`upload_delay_minutes` 为 `10`，则最新处理
+`12` 点命名的文件。
+
+## 定时任务
+
+预览将要安装的任务：
+
+```bash
+php bin/app schedule:show --config=uploader.json --interval=5
+```
+
+安装：
+
+```bash
+php bin/app schedule:install --config=uploader.json --interval=5
+```
+
+卸载：
+
+```bash
+php bin/app schedule:remove
+```
+
+Linux 会更新当前用户的 `crontab`。Windows 会创建名为
+`StaticPHPFileUploader` 的任务计划。间隔可设置为 1 到 59 分钟。
+
+## HTTP 请求
+
+上传使用 `multipart/form-data`，包含：
+
+- 配置的文件字段，默认名为 `file`
+- `file_timestamp`
+- `file_size`
+- `http.fields` 中配置的固定字段
+
+只有 `success_status_codes` 中的 HTTP 状态码会被视为上传成功。
+
+## 构建
+
+测试使用 Pest 3：
+
+```bash
+composer test
+composer test:unit
+composer test:feature
+```
+
+代码格式使用 Laravel Pint：
+
+```bash
+composer format
+composer lint
+```
+
+PHAR：
+
+```bash
+make test
 make phar
-./build/app.phar hello Rain
+./build/app.phar help
 ```
 
-## Build a standalone executable
+PHAR 构建时会生成生产模式 Composer 自动加载文件，并只打包
+`composer.lock` 中的生产包。Pest、PHPUnit 等 `require-dev` 依赖不会进入发布包，
+构建过程也不需要重新下载依赖。
 
-This project targets macOS on Apple Silicon and PHP 8.4 by default.
-
-Download the current `spc` builder:
-
-```bash
-curl -fsSL -o spc \
-  https://dl.static-php.dev/static-php-cli/spc-bin/nightly/spc-macos-aarch64
-chmod +x spc
-```
-
-Build the static PHP `micro` runtime, then combine it with the PHAR:
+当前平台的独立程序：
 
 ```bash
 make runtime
 make executable
-./build/app hello Rain
+./build/app help
 ```
 
-The runtime configuration is in `craft.yml`. Add required PHP extensions there
-when the application grows.
+`craft.yml` 当前包含 `curl`、`openssl`、`pdo_sqlite`、`sqlite3`、
+`fileinfo`、`mbstring`、`iconv`、`phar` 和 `zlib`。
 
-## Commands
+## 代码结构
 
 ```text
-app hello [name]
-app version
-app help
+src/Command/          Symfony Console 命令
+src/Config/           JSON 配置读取与校验
+src/Scanner/          按小时文件名前缀扫描
+src/Repository/       SQLite 上传状态
+src/Upload/           HTTP 上传流程
+src/Scheduler/        crontab 与 Windows 任务计划
+src/Infrastructure/   进程锁等基础设施
 ```
+
+Windows `.exe` 需要在 Windows 主机或 Windows CI Runner 上构建。
+
+## 使用 GitHub Actions 构建 Windows EXE
+
+项目包含 `.github/workflows/build-windows.yml`。
+
+1. 将项目推送到 GitHub。
+2. 打开仓库的 `Actions` 页面。
+3. 选择 `Build Windows EXE`。
+4. 点击 `Run workflow`。
+5. 构建完成后，在运行详情底部下载
+   `file-uploader-windows-x64` Artifact。
+
+Artifact 包含：
+
+```text
+file-uploader.exe
+uploader.example.json
+SHA256SUMS.txt
+```
+
+也可以通过推送 Git Tag 自动触发：
+
+```bash
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+Workflow 使用 `windows-2022` 和 Visual Studio 2022 编译 Windows x64
+PHP Micro Runtime，然后把生产 PHAR 合并为 `file-uploader.exe`。

@@ -4,60 +4,31 @@ declare(strict_types=1);
 
 namespace App;
 
-final class Application
+use App\Command\InitCommand;
+use App\Command\RunCommand;
+use App\Command\ScheduleInstallCommand;
+use App\Command\ScheduleRemoveCommand;
+use App\Command\ScheduleShowCommand;
+use App\Command\StatusCommand;
+use Symfony\Component\Console\Application as SymfonyApplication;
+
+final class Application extends SymfonyApplication
 {
-    /**
-     * @param list<string> $arguments
-     */
-    public function run(array $arguments): int
+    public const NAME = 'file-uploader';
+
+    public const VERSION = '1.1.0';
+
+    public function __construct()
     {
-        $command = $arguments[1] ?? 'help';
+        parent::__construct(self::NAME, self::VERSION);
 
-        return match ($command) {
-            'hello' => $this->hello($arguments[2] ?? 'world'),
-            'version', '--version', '-V' => $this->version(),
-            'help', '--help', '-h' => $this->help(),
-            default => $this->unknownCommand($command),
-        };
-    }
-
-    private function hello(string $name): int
-    {
-        fwrite(STDOUT, sprintf("Hello, %s!%s", $name, PHP_EOL));
-
-        return 0;
-    }
-
-    private function version(): int
-    {
-        fwrite(STDOUT, "static-php-app 0.1.0" . PHP_EOL);
-
-        return 0;
-    }
-
-    private function help(): int
-    {
-        fwrite(STDOUT, <<<'TEXT'
-static-php-app
-
-Usage:
-  app <command> [arguments]
-
-Commands:
-  hello [name]  Print a greeting
-  version       Print the application version
-  help          Show this help
-
-TEXT);
-
-        return 0;
-    }
-
-    private function unknownCommand(string $command): int
-    {
-        fwrite(STDERR, sprintf("Unknown command: %s%s", $command, PHP_EOL));
-        fwrite(STDERR, "Run `app help` to see available commands." . PHP_EOL);
-
-        return 1;
+        $this->addCommands([
+            new InitCommand,
+            new RunCommand,
+            new StatusCommand,
+            new ScheduleShowCommand,
+            new ScheduleInstallCommand,
+            new ScheduleRemoveCommand,
+        ]);
     }
 }
