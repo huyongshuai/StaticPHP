@@ -2,3 +2,6 @@ php-version: 8.4
 extensions: phar,zlib,openssl,curl,mbstring,iconv,pdo_sqlite,sqlite3,fileinfo
 sapi:
   - micro
+download-options:
+  custom-url:
+    - curl:https://github.com/curl/curl/releases/download/curl-8_19_0/curl-8.19.0.tar.xz

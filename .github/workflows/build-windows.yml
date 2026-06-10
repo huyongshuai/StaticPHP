@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  SPC_VERSION: "2.8.5"
+
 jobs:
   build-windows:
     name: Windows x64
@@ -51,7 +54,7 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest `
-            -Uri "https://dl.static-php.dev/static-php-cli/spc-bin/nightly/spc-windows-x64.exe" `
+            -Uri "https://github.com/crazywhalecc/static-php-cli/releases/download/$env:SPC_VERSION/spc-windows-x64.exe" `
             -OutFile "spc.exe"
           .\spc.exe --version
 
@@ -59,7 +62,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: downloads
-          key: static-php-v2-windows-x64-${{ hashFiles('craft.yml') }}
+          key: static-php-${{ env.SPC_VERSION }}-windows-x64-${{ hashFiles('craft.yml') }}
 
       - name: Build Windows PHP Micro runtime
         env:
