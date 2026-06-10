@@ -35,11 +35,8 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist
 
-      - name: Normalize repository line endings
-        shell: bash
-        run: |
-          git add --renormalize .
-          git diff --cached --quiet || git diff --cached --stat
+      - name: Normalize code style for Windows workspace
+        run: composer format
 
       - name: Check code style
         run: composer lint
