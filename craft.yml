@@ -1,4 +1,4 @@
 php-version: 8.4
-extensions: phar,zlib,openssl,mbstring,iconv,pdo_sqlite,sqlite3,fileinfo
+extensions: phar,zlib,openssl,mbstring,iconv,pdo_sqlite,sqlite3,fileinfo,filter,sockets
 sapi:
   - micro

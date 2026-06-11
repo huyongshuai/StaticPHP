@@ -188,8 +188,8 @@ make executable
 ./build/app help
 ```
 
-`craft.yml` 当前包含 `openssl`、`pdo_sqlite`、`sqlite3`、
-`fileinfo`、`mbstring`、`iconv`、`phar` 和 `zlib`。
+`craft.yml` 当前包含 `openssl`、`pdo_sqlite`、`sqlite3`、`filter`、
+`sockets`、`fileinfo`、`mbstring`、`iconv`、`phar` 和 `zlib`。
 
 ## 代码结构
 

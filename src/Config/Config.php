@@ -90,14 +90,29 @@ final readonly class Config
         if ($this->watchDirectory === '' || ! is_dir($this->watchDirectory)) {
             throw new \RuntimeException("Watch directory does not exist: {$this->watchDirectory}");
         }
-        if (! in_array('pdo_sqlite', get_loaded_extensions(), true)) {
+        if (! class_exists(\PDO::class) || ! in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             throw new \RuntimeException('The pdo_sqlite extension is required.');
+        }
+        if (! defined('FILTER_FLAG_IPV4')) {
+            throw new \RuntimeException('The filter extension is required.');
+        }
+        if (! function_exists('mb_substr')) {
+            throw new \RuntimeException('The mbstring extension is required.');
+        }
+        if (! function_exists('iconv')) {
+            throw new \RuntimeException('The iconv extension is required.');
+        }
+        if (! function_exists('mime_content_type')) {
+            throw new \RuntimeException('The fileinfo extension is required.');
         }
         $url = parse_url($this->uploadUrl);
         if ($url === false
             || ! isset($url['scheme'], $url['host'])
             || ! in_array(strtolower((string) $url['scheme']), ['http', 'https'], true)) {
             throw new \RuntimeException('http.url must be a valid URL.');
+        }
+        if (strtolower((string) $url['scheme']) === 'https' && ! extension_loaded('openssl')) {
+            throw new \RuntimeException('The openssl extension is required for HTTPS uploads.');
         }
         if ($this->initialLookbackHours < 1 || $this->maxBackfillHours < 1 || $this->overlapHours < 0) {
             throw new \RuntimeException('Watch window values are invalid.');
