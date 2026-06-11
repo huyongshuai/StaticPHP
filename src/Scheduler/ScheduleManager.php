@@ -10,14 +10,16 @@ final class ScheduleManager
 
     private const MARKER = '# static-php-file-uploader';
 
+    public function __construct(private readonly string $osFamily = PHP_OS_FAMILY) {}
+
     public function preview(string $command, int $interval): string
     {
-        if (PHP_OS_FAMILY === 'Windows') {
+        if ($this->osFamily === 'Windows') {
             return sprintf(
-                'schtasks /Create /F /SC MINUTE /MO %d /TN "%s" /TR "%s"',
+                "& schtasks.exe /Create /F /SC MINUTE /MO %d /TN '%s' /TR %s",
                 $interval,
                 self::NAME,
-                str_replace('"', '\\"', $command),
+                $this->quotePowerShell($command),
             );
         }
 
@@ -26,13 +28,20 @@ final class ScheduleManager
 
     public function install(string $command, int $interval): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            $this->run(sprintf(
-                'schtasks /Create /F /SC MINUTE /MO %d /TN "%s" /TR "%s"',
-                $interval,
+        if ($this->osFamily === 'Windows') {
+            $this->run([
+                'schtasks.exe',
+                '/Create',
+                '/F',
+                '/SC',
+                'MINUTE',
+                '/MO',
+                (string) $interval,
+                '/TN',
                 self::NAME,
-                str_replace('"', '\\"', $command),
-            ));
+                '/TR',
+                $command,
+            ]);
 
             return;
         }
@@ -48,8 +57,8 @@ final class ScheduleManager
 
     public function remove(): void
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            $this->run(sprintf('schtasks /Delete /F /TN "%s"', self::NAME));
+        if ($this->osFamily === 'Windows') {
+            $this->run(['schtasks.exe', '/Delete', '/F', '/TN', self::NAME]);
 
             return;
         }
@@ -87,11 +96,42 @@ final class ScheduleManager
         }
     }
 
-    private function run(string $command): void
+    /**
+     * @param  list<string>  $command
+     */
+    private function run(array $command): void
     {
-        passthru($command, $exitCode);
-        if ($exitCode !== 0) {
-            throw new \RuntimeException("Command failed with exit code {$exitCode}.");
+        $process = proc_open(
+            $command,
+            [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
+            $pipes,
+            options: ['bypass_shell' => true],
+        );
+        if (! is_resource($process)) {
+            throw new \RuntimeException('Unable to start schtasks.exe.');
         }
+
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        $error = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($process);
+
+        if ($output !== '') {
+            fwrite(STDOUT, $output);
+        }
+        if ($exitCode !== 0) {
+            throw new \RuntimeException(sprintf(
+                'schtasks.exe failed with exit code %d: %s',
+                $exitCode,
+                trim($error),
+            ));
+        }
+    }
+
+    private function quotePowerShell(string $value): string
+    {
+        return "'".str_replace("'", "''", $value)."'";
     }
 }

@@ -139,6 +139,8 @@ php bin/app schedule:remove
 
 Linux 会更新当前用户的 `crontab`。Windows 会创建名为
 `StaticPHPFileUploader` 的任务计划。间隔可设置为 1 到 59 分钟。
+Windows 下请在 PowerShell 中运行 `schedule:install`；`schedule:show`
+显示的也是可直接粘贴到 PowerShell 的预览命令。
 
 ## HTTP 请求
 
