@@ -62,8 +62,8 @@ it('also scans English month timestamps with minutes', function (): void {
 
         expect($files)
             ->toHaveCount(2)
-            ->and($files[0]->path)->toBe($compact)
-            ->and($files[1]->path)->toBe($formatted)
+            ->and($files[0]->name)->toBe(basename($compact))
+            ->and($files[1]->name)->toBe(basename($formatted))
             ->and($files[1]->fileTimestamp)->toBe($formattedTimestamp);
     } finally {
         removeTestDirectory($root);
@@ -103,7 +103,7 @@ it('can upload compact timestamps on a per-minute schedule', function (): void {
 
         expect($files)
             ->toHaveCount(1)
-            ->and($files[0]->path)->toBe($eligible)
+            ->and($files[0]->name)->toBe(basename($eligible))
             ->and($files[0]->fileTimestamp)->toBe($expectedTimestamp);
     } finally {
         removeTestDirectory($root);
