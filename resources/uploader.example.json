@@ -4,6 +4,7 @@
         "filename_prefix": "",
         "filename_suffix_glob": "*",
         "timezone": "Asia/Shanghai",
+        "timestamp_mode": "hour",
         "initial_lookback_hours": 24,
         "overlap_hours": 2,
         "max_backfill_hours": 168,

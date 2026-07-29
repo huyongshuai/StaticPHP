@@ -22,9 +22,12 @@ final class FileScanner
     {
         $now ??= time();
         $timezone = new DateTimeZone($this->config->timezone);
-        // A file named for 12:00 becomes eligible after 13:00 plus the configured delay.
+        $minuteMode = $this->config->timestampMode === 'minute';
+        // Hour mode waits for the named hour to finish. Minute mode waits from
+        // the exact minute encoded in the filename.
+        $eligibilityCutoff = $now - $this->config->uploadDelayMinutes * 60;
         $endInstant = (new DateTimeImmutable(
-            '@'.($now - 3600 - $this->config->uploadDelayMinutes * 60)
+            '@'.($eligibilityCutoff - ($minuteMode ? 0 : 3600))
         ))
             ->setTimezone($timezone);
         $end = $endInstant->setTime((int) $endInstant->format('H'), 0);
@@ -40,9 +43,11 @@ final class FileScanner
         $files = [];
         for ($hour = $start; $hour <= $end; $hour = $hour->add(new DateInterval('PT1H'))) {
             $timestamp = $hour->format('YmdH');
+            $compactTimestampGlob = $minuteMode ? $timestamp.'[0-5][0-9]' : $timestamp;
             $globs = [
                 $this->config->watchDirectory.DIRECTORY_SEPARATOR
-                    .$this->config->filenamePrefix.$timestamp.$this->config->filenameSuffixGlob => false,
+                    .$this->config->filenamePrefix.$compactTimestampGlob
+                    .$this->config->filenameSuffixGlob => $minuteMode,
                 $this->config->watchDirectory.DIRECTORY_SEPARATOR
                     .$this->config->filenamePrefix.$hour->format('H-')
                     .'??'.$hour->format('-d-F-Y').$this->config->filenameSuffixGlob => true,
@@ -62,7 +67,13 @@ final class FileScanner
                     $name = basename($path);
                     $fileTimestamp = $hour->getTimestamp();
                     if ($hasMinutes) {
-                        $minute = substr($name, strlen($this->config->filenamePrefix) + 3, 2);
+                        $minuteOffset = str_contains(
+                            substr($name, strlen($this->config->filenamePrefix), 5),
+                            '-',
+                        )
+                            ? strlen($this->config->filenamePrefix) + 3
+                            : strlen($this->config->filenamePrefix) + 10;
+                        $minute = substr($name, $minuteOffset, 2);
                         if (preg_match('/^\d{2}$/', $minute) !== 1 || (int) $minute > 59) {
                             continue;
                         }
@@ -70,6 +81,9 @@ final class FileScanner
                             (int) $hour->format('H'),
                             (int) $minute,
                         )->getTimestamp();
+                        if ($minuteMode && $fileTimestamp > $eligibilityCutoff) {
+                            continue;
+                        }
                     } else {
                         $offset = strlen($this->config->filenamePrefix);
                         if (substr($name, $offset, 10) !== $timestamp) {

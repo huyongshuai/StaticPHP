@@ -44,6 +44,17 @@
 camera-2026061012.mp4
 ```
 
+如需按分钟上传，将 `watch.timestamp_mode` 设置为 `minute`，文件名使用十二位
+时间：
+
+```text
+202606101235.zip
+```
+
+该名称表示 `2026-06-10 12:35`。文件会在 `12:35` 加上
+`upload_delay_minutes` 后进入上传，不需要等待 12 点这一小时结束。默认的
+`hour` 模式仍按十位 `YmdH` 文件名和小时结束时间处理。
+
 扫描器不会遍历并处理全部历史文件。它根据 SQLite 中的上次扫描时间生成小时
 前缀，例如 `2026061010*`、`2026061011*`，以及对应的
 `10-??-10-June-2026*`、`11-??-10-June-2026*` 模式，只查询配置窗口中的文件。
@@ -73,6 +84,7 @@ php bin/app status --help
         "filename_prefix": "",
         "filename_suffix_glob": "*",
         "timezone": "Asia/Shanghai",
+        "timestamp_mode": "hour",
         "initial_lookback_hours": 24,
         "overlap_hours": 2,
         "max_backfill_hours": 168,
@@ -119,9 +131,13 @@ php bin/app status --config=uploader.json
 ## 时间窗口
 
 - `initial_lookback_hours`：数据库为空时向前扫描多少小时。
+- `timestamp_mode`：`hour` 保持按小时结束后上传；`minute` 将
+  `YYYYMMDDHHmm` 文件名解析到分钟，并在该分钟加
+  `upload_delay_minutes` 后上传。
 - `overlap_hours`：每次从上次扫描时间向前重叠，避免边界遗漏。
 - `max_backfill_hours`：程序长期停机后最多回查多少小时。
-- `upload_delay_minutes`：一个小时结束后再等待多少分钟才处理该小时。
+- `upload_delay_minutes`：`hour` 模式从小时结束后计时，`minute` 模式从文件名
+  表示的分钟开始计时。
 - `minimum_file_age_seconds`：文件最后修改后至少等待多久，避免上传写入中的文件。
 
 例如当前时间为 `13:15`，`upload_delay_minutes` 为 `10`，则最新处理

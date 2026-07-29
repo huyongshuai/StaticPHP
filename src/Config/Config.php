@@ -18,6 +18,7 @@ final readonly class Config
         public string $filenamePrefix,
         public string $filenameSuffixGlob,
         public string $timezone,
+        public string $timestampMode,
         public int $initialLookbackHours,
         public int $overlapHours,
         public int $maxBackfillHours,
@@ -63,6 +64,7 @@ final readonly class Config
             (string) ($watch['filename_prefix'] ?? ''),
             (string) ($watch['filename_suffix_glob'] ?? '*'),
             (string) ($watch['timezone'] ?? 'UTC'),
+            (string) ($watch['timestamp_mode'] ?? 'hour'),
             (int) ($watch['initial_lookback_hours'] ?? 24),
             (int) ($watch['overlap_hours'] ?? 2),
             (int) ($watch['max_backfill_hours'] ?? 168),
@@ -116,6 +118,9 @@ final readonly class Config
         }
         if ($this->initialLookbackHours < 1 || $this->maxBackfillHours < 1 || $this->overlapHours < 0) {
             throw new \RuntimeException('Watch window values are invalid.');
+        }
+        if (! in_array($this->timestampMode, ['hour', 'minute'], true)) {
+            throw new \RuntimeException('watch.timestamp_mode must be "hour" or "minute".');
         }
         new \DateTimeZone($this->timezone);
     }
