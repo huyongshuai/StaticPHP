@@ -40,32 +40,51 @@ final class FileScanner
         $files = [];
         for ($hour = $start; $hour <= $end; $hour = $hour->add(new DateInterval('PT1H'))) {
             $timestamp = $hour->format('YmdH');
-            $glob = $this->config->watchDirectory.DIRECTORY_SEPARATOR
-                .$this->config->filenamePrefix.$timestamp.$this->config->filenameSuffixGlob;
+            $globs = [
+                $this->config->watchDirectory.DIRECTORY_SEPARATOR
+                    .$this->config->filenamePrefix.$timestamp.$this->config->filenameSuffixGlob => false,
+                $this->config->watchDirectory.DIRECTORY_SEPARATOR
+                    .$this->config->filenamePrefix.$hour->format('H-')
+                    .'??'.$hour->format('-d-F-Y').$this->config->filenameSuffixGlob => true,
+            ];
 
-            foreach (glob($glob, GLOB_NOSORT) ?: [] as $path) {
-                if (! is_file($path)) {
-                    continue;
+            foreach ($globs as $glob => $hasMinutes) {
+                foreach (glob($glob, GLOB_NOSORT) ?: [] as $path) {
+                    if (! is_file($path)) {
+                        continue;
+                    }
+
+                    $modifiedAt = (int) filemtime($path);
+                    if ($modifiedAt > $now - $this->config->minimumFileAgeSeconds) {
+                        continue;
+                    }
+
+                    $name = basename($path);
+                    $fileTimestamp = $hour->getTimestamp();
+                    if ($hasMinutes) {
+                        $minute = substr($name, strlen($this->config->filenamePrefix) + 3, 2);
+                        if (preg_match('/^\d{2}$/', $minute) !== 1 || (int) $minute > 59) {
+                            continue;
+                        }
+                        $fileTimestamp = $hour->setTime(
+                            (int) $hour->format('H'),
+                            (int) $minute,
+                        )->getTimestamp();
+                    } else {
+                        $offset = strlen($this->config->filenamePrefix);
+                        if (substr($name, $offset, 10) !== $timestamp) {
+                            continue;
+                        }
+                    }
+
+                    $files[$path] = new FileCandidate(
+                        $path,
+                        $name,
+                        (int) filesize($path),
+                        $modifiedAt,
+                        $fileTimestamp,
+                    );
                 }
-
-                $modifiedAt = (int) filemtime($path);
-                if ($modifiedAt > $now - $this->config->minimumFileAgeSeconds) {
-                    continue;
-                }
-
-                $name = basename($path);
-                $offset = strlen($this->config->filenamePrefix);
-                if (substr($name, $offset, 10) !== $timestamp) {
-                    continue;
-                }
-
-                $files[$path] = new FileCandidate(
-                    $path,
-                    $name,
-                    (int) filesize($path),
-                    $modifiedAt,
-                    $hour->getTimestamp(),
-                );
             }
         }
 
