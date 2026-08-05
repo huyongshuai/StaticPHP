@@ -8,6 +8,8 @@ use App\Config\Config;
 use App\Repository\UploadRepository;
 use App\Scanner\FileScanner;
 use Closure;
+use DateTimeImmutable;
+use DateTimeZone;
 use Throwable;
 
 final class UploadService
@@ -61,6 +63,7 @@ final class UploadService
                     $this->repository->markUploaded($record->id, $response->httpStatus, $response->body);
                     $this->writeInfo("[UPLOADED] {$file->name}");
                     $uploaded++;
+                    $this->archiveUploadedFile($file->path, $file->name, $record->id, $now);
                 } else {
                     $message = $response->error !== ''
                         ? $response->error
@@ -99,6 +102,41 @@ final class UploadService
     {
         if ($this->error !== null) {
             ($this->error)($message);
+        }
+    }
+
+    private function archiveUploadedFile(string $path, string $name, int $recordId, int $now): void
+    {
+        if ($this->config->uploadedDirectory === '') {
+            return;
+        }
+
+        try {
+            $date = (new DateTimeImmutable('@'.$now))
+                ->setTimezone(new DateTimeZone($this->config->timezone))
+                ->format('Y'.DIRECTORY_SEPARATOR.'m'.DIRECTORY_SEPARATOR.'d');
+            $directory = $this->config->uploadedDirectory.DIRECTORY_SEPARATOR.$date;
+            if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+                throw new \RuntimeException("Unable to create uploaded directory: {$directory}");
+            }
+
+            $destination = $directory.DIRECTORY_SEPARATOR.$name;
+            if (file_exists($destination)) {
+                $extension = pathinfo($name, PATHINFO_EXTENSION);
+                $stem = $extension === '' ? $name : substr($name, 0, -(strlen($extension) + 1));
+                $destination = $directory.DIRECTORY_SEPARATOR.$stem.'.'.$recordId
+                    .($extension === '' ? '' : '.'.$extension);
+            }
+
+            if (! rename($path, $destination)) {
+                throw new \RuntimeException("Unable to move uploaded file to: {$destination}");
+            }
+
+            $this->writeInfo("[ARCHIVED] {$destination}");
+        } catch (Throwable $exception) {
+            // The remote upload has already succeeded and is recorded as such.
+            // Never turn an archive failure into a retry and duplicate upload.
+            $this->writeError("[ARCHIVE FAILED] {$name}: {$exception->getMessage()}");
         }
     }
 }

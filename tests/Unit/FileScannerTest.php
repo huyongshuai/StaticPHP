@@ -109,3 +109,41 @@ it('can upload compact timestamps on a per-minute schedule', function (): void {
         removeTestDirectory($root);
     }
 });
+
+it('scans arbitrary filenames by modification time', function (): void {
+    $root = createTemporaryDirectory();
+
+    try {
+        $configPath = createTestConfig($root, [
+            'watch' => [
+                'timestamp_mode' => 'modified',
+                'filename_suffix_glob' => '*.LOG',
+                'upload_delay_minutes' => 1,
+            ],
+        ]);
+        $filesDirectory = $root.'/files';
+        $now = (new DateTimeImmutable(
+            '2026-08-05 15:00:00',
+            new DateTimeZone('Asia/Shanghai'),
+        ))->getTimestamp();
+
+        $eligible = $filesDirectory.'/380GLD19855P0B02502632001125.LOG';
+        $tooRecent = $filesDirectory.'/380GLD19855P0B02502632001126.LOG';
+        $wrongExtension = $filesDirectory.'/380GLD19855P0B02502632001127.txt';
+        foreach ([$eligible, $tooRecent, $wrongExtension] as $file) {
+            file_put_contents($file, basename($file));
+        }
+        touch($eligible, $now - 61);
+        touch($tooRecent, $now - 30);
+        touch($wrongExtension, $now - 61);
+
+        $files = (new FileScanner(Config::load($configPath)))->scan(null, $now);
+
+        expect($files)
+            ->toHaveCount(1)
+            ->and($files[0]->name)->toBe(basename($eligible))
+            ->and($files[0]->fileTimestamp)->toBe($now - 61);
+    } finally {
+        removeTestDirectory($root);
+    }
+});

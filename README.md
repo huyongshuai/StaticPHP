@@ -59,6 +59,34 @@ camera-2026061012.mp4
 前缀，例如 `2026061010*`、`2026061011*`，以及对应的
 `10-??-10-June-2026*`、`11-??-10-June-2026*` 模式，只查询配置窗口中的文件。
 
+### 不含时间的文件名
+
+条码、流水号等文件名不含时间时（例如
+`380GLD19855P0B02502632001125.LOG`），使用文件修改时间判断是否可以上传：
+
+```json
+{
+    "watch": {
+        "directory": "./files",
+        "filename_prefix": "",
+        "filename_suffix_glob": "*.LOG",
+        "timestamp_mode": "modified",
+        "upload_delay_minutes": 1,
+        "minimum_file_age_seconds": 60
+    },
+    "state": {
+        "database": "./data/uploads.sqlite",
+        "lock": "./data/uploader.lock",
+        "uploaded_directory": "./uploaded"
+    }
+}
+```
+
+`modified` 模式把监控目录当作待处理队列。上传成功后，文件会移到
+`uploaded_directory/YYYY/MM/DD/原文件名`，因此下一轮不会再扫描它；SQLite
+中的 `(path, size, modified_at)` 唯一记录仍用于防止归档失败或进程异常时重复
+上传。按日期分目录也避免单个归档目录积累过多文件。
+
 ## 开始使用
 
 ```bash
@@ -93,7 +121,8 @@ php bin/app status --help
     },
     "state": {
         "database": "./data/uploads.sqlite",
-        "lock": "./data/uploader.lock"
+        "lock": "./data/uploader.lock",
+        "uploaded_directory": ""
     },
     "http": {
         "url": "https://example.com/api/upload",
@@ -113,7 +142,6 @@ php bin/app status --help
         "delay_seconds": 300
     }
 }
-111
 ```
 
 先执行模拟扫描：
@@ -134,12 +162,15 @@ php bin/app status --config=uploader.json
 - `initial_lookback_hours`：数据库为空时向前扫描多少小时。
 - `timestamp_mode`：`hour` 保持按小时结束后上传；`minute` 将
   `YYYYMMDDHHmm` 文件名解析到分钟，并在该分钟加
-  `upload_delay_minutes` 后上传。
+  `upload_delay_minutes` 后上传；`modified` 支持不含时间的任意文件名，并以文件
+  修改时间为准。
 - `overlap_hours`：每次从上次扫描时间向前重叠，避免边界遗漏。
 - `max_backfill_hours`：程序长期停机后最多回查多少小时。
 - `upload_delay_minutes`：`hour` 模式从小时结束后计时，`minute` 模式从文件名
   表示的分钟开始计时。
 - `minimum_file_age_seconds`：文件最后修改后至少等待多久，避免上传写入中的文件。
+- `state.uploaded_directory`：非空时，上传成功的文件按 `YYYY/MM/DD` 移出监控
+  目录。大量文件场景建议与 `modified` 模式一起启用。
 
 例如当前时间为 `13:15`，`upload_delay_minutes` 为 `10`，则最新处理
 `12` 点命名的文件。

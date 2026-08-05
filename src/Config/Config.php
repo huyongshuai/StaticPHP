@@ -26,6 +26,7 @@ final readonly class Config
         public int $minimumFileAgeSeconds,
         public string $databasePath,
         public string $lockPath,
+        public string $uploadedDirectory,
         public string $uploadUrl,
         public string $fileField,
         public array $httpHeaders,
@@ -72,6 +73,7 @@ final readonly class Config
             (int) ($watch['minimum_file_age_seconds'] ?? 60),
             self::absolute((string) ($state['database'] ?? 'data/uploads.sqlite'), $baseDirectory),
             self::absolute((string) ($state['lock'] ?? 'data/uploader.lock'), $baseDirectory),
+            self::absolute((string) ($state['uploaded_directory'] ?? ''), $baseDirectory),
             (string) ($http['url'] ?? ''),
             (string) ($http['file_field'] ?? 'file'),
             self::stringMap($http['headers'] ?? []),
@@ -119,8 +121,8 @@ final readonly class Config
         if ($this->initialLookbackHours < 1 || $this->maxBackfillHours < 1 || $this->overlapHours < 0) {
             throw new \RuntimeException('Watch window values are invalid.');
         }
-        if (! in_array($this->timestampMode, ['hour', 'minute'], true)) {
-            throw new \RuntimeException('watch.timestamp_mode must be "hour" or "minute".');
+        if (! in_array($this->timestampMode, ['hour', 'minute', 'modified'], true)) {
+            throw new \RuntimeException('watch.timestamp_mode must be "hour", "minute", or "modified".');
         }
         new \DateTimeZone($this->timezone);
     }

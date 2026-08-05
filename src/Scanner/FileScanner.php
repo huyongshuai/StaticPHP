@@ -23,9 +23,15 @@ final class FileScanner
         $now ??= time();
         $timezone = new DateTimeZone($this->config->timezone);
         $minuteMode = $this->config->timestampMode === 'minute';
+        $modifiedMode = $this->config->timestampMode === 'modified';
         // Hour mode waits for the named hour to finish. Minute mode waits from
-        // the exact minute encoded in the filename.
+        // the exact minute encoded in the filename. Modified mode uses mtime.
         $eligibilityCutoff = $now - $this->config->uploadDelayMinutes * 60;
+
+        if ($modifiedMode) {
+            return $this->scanByModifiedTime($eligibilityCutoff, $now);
+        }
+
         $endInstant = (new DateTimeImmutable(
             '@'.($eligibilityCutoff - ($minuteMode ? 0 : 3600))
         ))
@@ -106,5 +112,44 @@ final class FileScanner
         );
 
         return array_values($files);
+    }
+
+    /**
+     * Scan the inbox rather than historical date prefixes. This mode is meant
+     * to be paired with uploaded_directory so successfully uploaded files are
+     * moved out and the inbox remains small.
+     *
+     * @return list<FileCandidate>
+     */
+    private function scanByModifiedTime(int $eligibilityCutoff, int $now): array
+    {
+        $glob = $this->config->watchDirectory.DIRECTORY_SEPARATOR
+            .$this->config->filenamePrefix.$this->config->filenameSuffixGlob;
+        $files = [];
+
+        foreach (glob($glob, GLOB_NOSORT) ?: [] as $path) {
+            if (! is_file($path)) {
+                continue;
+            }
+
+            $modifiedAt = (int) filemtime($path);
+            if ($modifiedAt > $eligibilityCutoff
+                || $modifiedAt > $now - $this->config->minimumFileAgeSeconds) {
+                continue;
+            }
+
+            $files[] = new FileCandidate(
+                $path,
+                basename($path),
+                (int) filesize($path),
+                $modifiedAt,
+                $modifiedAt,
+            );
+        }
+
+        usort($files, static fn (FileCandidate $left, FileCandidate $right): int => [$left->fileTimestamp, $left->name] <=> [$right->fileTimestamp, $right->name]
+        );
+
+        return $files;
     }
 }
