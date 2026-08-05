@@ -114,7 +114,8 @@ final class UploadService
         try {
             $date = (new DateTimeImmutable('@'.$now))
                 ->setTimezone(new DateTimeZone($this->config->timezone))
-                ->format('Y'.DIRECTORY_SEPARATOR.'m'.DIRECTORY_SEPARATOR.'d');
+                ->format('Y/m/d');
+            $date = str_replace('/', DIRECTORY_SEPARATOR, $date);
             $directory = $this->config->uploadedDirectory.DIRECTORY_SEPARATOR.$date;
             if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
                 throw new \RuntimeException("Unable to create uploaded directory: {$directory}");
