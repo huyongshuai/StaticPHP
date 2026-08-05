@@ -50,7 +50,7 @@ jobs:
         run: |
           $archive = "php-$env:PHP_RUNTIME_VERSION-Win32-vs16-x86.zip"
           Invoke-WebRequest `
-            -Uri "https://windows.php.net/downloads/releases/$archive" `
+            -Uri "https://windows.php.net/downloads/releases/archives/$archive" `
             -OutFile $archive
           New-Item -ItemType Directory -Force -Path dist/runtime | Out-Null
           Expand-Archive -Path $archive -DestinationPath dist/runtime
