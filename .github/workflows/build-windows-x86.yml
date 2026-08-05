@@ -1,0 +1,107 @@
+name: Build Windows x86 Portable
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  PHP_RUNTIME_VERSION: "8.2.30"
+
+jobs:
+  build-windows-x86:
+    name: Windows x86 (32-bit)
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up build PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: curl, fileinfo, mbstring, openssl, pdo_sqlite, phar, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Normalize code style for Windows workspace
+        run: composer format
+
+      - name: Check code style
+        run: composer lint
+
+      - name: Run tests
+        run: composer test
+
+      - name: Build application PHAR
+        run: php -d phar.readonly=0 tools/build-phar.php
+
+      - name: Download official 32-bit PHP runtime
+        shell: pwsh
+        run: |
+          $archive = "php-$env:PHP_RUNTIME_VERSION-Win32-vs16-x86.zip"
+          Invoke-WebRequest `
+            -Uri "https://windows.php.net/downloads/releases/$archive" `
+            -OutFile $archive
+          New-Item -ItemType Directory -Force -Path dist/runtime | Out-Null
+          Expand-Archive -Path $archive -DestinationPath dist/runtime
+
+      - name: Configure portable runtime
+        shell: pwsh
+        run: |
+          @'
+          [PHP]
+          extension_dir="ext"
+          extension=php_curl.dll
+          extension=php_fileinfo.dll
+          extension=php_mbstring.dll
+          extension=php_openssl.dll
+          extension=php_pdo_sqlite.dll
+          extension=php_sqlite3.dll
+          extension=php_sockets.dll
+          '@ | Set-Content -Encoding ascii dist/runtime/php.ini
+
+          @'
+          @echo off
+          set "APP_DIR=%~dp0"
+          "%APP_DIR%runtime\php.exe" -c "%APP_DIR%runtime\php.ini" "%APP_DIR%file-uploader.phar" %*
+          exit /b %ERRORLEVEL%
+          '@ | Set-Content -Encoding ascii dist/file-uploader.cmd
+
+          Copy-Item build/app.phar dist/file-uploader.phar
+          Copy-Item resources/uploader.example.json dist/uploader.example.json
+
+      - name: Verify 32-bit portable package
+        shell: pwsh
+        run: |
+          $integerSize = .\dist\runtime\php.exe -c .\dist\runtime\php.ini -r "echo PHP_INT_SIZE;"
+          if ($integerSize -ne "4") {
+            throw "Expected a 32-bit PHP runtime, got PHP_INT_SIZE=$integerSize"
+          }
+
+          .\dist\file-uploader.cmd --version
+          .\dist\file-uploader.cmd list --raw
+
+          $hashes = Get-ChildItem dist -Recurse -File | ForEach-Object {
+            $relative = $_.FullName.Substring((Resolve-Path dist).Path.Length + 1).Replace('\', '/')
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $relative"
+          }
+          $hashes | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+
+      - name: Upload Windows x86 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: file-uploader-windows-x86
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
