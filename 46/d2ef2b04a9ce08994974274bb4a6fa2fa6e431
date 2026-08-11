@@ -1,0 +1,25 @@
+resources/uploader.example.json
+  s_741c05288e5651::t_730d92a6ad2f50 4
+src/Config/Config.php
+  s_741c05288e5651::t_503cc5e4db36c0 18,66,99-109
+src/Scanner/FileScanner.php
+  s_741c05288e5651::t_f13e566b27f334 32,53,55,58,125-130,132-145,147,149-162,164-171,179-190
+tests/Unit/FileScannerTest.php
+  s_741c05288e5651::t_4f097caf08992e 150-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.21",
+  "base_commit_sha": "46d2ef2b04a9ce08994974274bb4a6fa2fa6e431",
+  "prompts": {},
+  "sessions": {
+    "s_741c05288e5651": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019fee9d-a902-7772-8177-038b6690f58a",
+        "model": "unknown"
+      },
+      "human_author": "胡永帅 <7777777@163.com>"
+    }
+  }
+}
