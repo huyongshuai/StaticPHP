@@ -68,6 +68,7 @@ camera-2026061012.mp4
 {
     "watch": {
         "directory": "./files",
+        "date_subdirectory_format": "",
         "filename_prefix": "",
         "filename_suffix_glob": "*.LOG",
         "timestamp_mode": "modified",
@@ -86,6 +87,8 @@ camera-2026061012.mp4
 `uploaded_directory/YYYY/MM/DD/原文件名`，因此下一轮不会再扫描它；SQLite
 中的 `(path, size, modified_at)` 唯一记录仍用于防止归档失败或进程异常时重复
 上传。按日期分目录也避免单个归档目录积累过多文件。
+
+`"date_subdirectory_format": "Y/m/d",`  表示根据按日期子目录读取功能
 
 ## 开始使用
 
@@ -109,6 +112,7 @@ php bin/app status --help
 {
     "watch": {
         "directory": "./files",
+        "date_subdirectory_format": "",
         "filename_prefix": "",
         "filename_suffix_glob": "*",
         "timezone": "Asia/Shanghai",
@@ -159,6 +163,11 @@ php bin/app status --config=uploader.json
 
 ## 时间窗口
 
+- `directory`：监控根目录。相对路径以配置文件所在目录为基准。
+- `date_subdirectory_format`：可选的 PHP 日期格式。设置为 `Y/m/d` 后会按
+  配置时区扫描 `directory/YYYY/MM/DD`；小时和分钟模式会根据回查窗口扫描对应
+  日期，`modified` 模式也会覆盖窗口涉及的日期目录。使用 `/` 可同时兼容
+  Windows 和 Linux。留空时保持直接扫描 `directory`。
 - `initial_lookback_hours`：数据库为空时向前扫描多少小时。
 - `timestamp_mode`：`hour` 保持按小时结束后上传；`minute` 将
   `YYYYMMDDHHmm` 文件名解析到分钟，并在该分钟加

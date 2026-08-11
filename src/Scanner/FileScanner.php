@@ -29,7 +29,7 @@ final class FileScanner
         $eligibilityCutoff = $now - $this->config->uploadDelayMinutes * 60;
 
         if ($modifiedMode) {
-            return $this->scanByModifiedTime($eligibilityCutoff, $now);
+            return $this->scanByModifiedTime($lastScanAt, $eligibilityCutoff, $now, $timezone);
         }
 
         $endInstant = (new DateTimeImmutable(
@@ -50,11 +50,12 @@ final class FileScanner
         for ($hour = $start; $hour <= $end; $hour = $hour->add(new DateInterval('PT1H'))) {
             $timestamp = $hour->format('YmdH');
             $compactTimestampGlob = $minuteMode ? $timestamp.'[0-5][0-9]' : $timestamp;
+            $watchDirectory = $this->watchDirectoryFor($hour);
             $globs = [
-                $this->config->watchDirectory.DIRECTORY_SEPARATOR
+                $watchDirectory.DIRECTORY_SEPARATOR
                     .$this->config->filenamePrefix.$compactTimestampGlob
                     .$this->config->filenameSuffixGlob => $minuteMode,
-                $this->config->watchDirectory.DIRECTORY_SEPARATOR
+                $watchDirectory.DIRECTORY_SEPARATOR
                     .$this->config->filenamePrefix.$hour->format('H-')
                     .'??'.$hour->format('-d-F-Y').$this->config->filenameSuffixGlob => true,
             ];
@@ -121,35 +122,70 @@ final class FileScanner
      *
      * @return list<FileCandidate>
      */
-    private function scanByModifiedTime(int $eligibilityCutoff, int $now): array
-    {
-        $glob = $this->config->watchDirectory.DIRECTORY_SEPARATOR
-            .$this->config->filenamePrefix.$this->config->filenameSuffixGlob;
+    private function scanByModifiedTime(
+        ?int $lastScanAt,
+        int $eligibilityCutoff,
+        int $now,
+        DateTimeZone $timezone,
+    ): array {
         $files = [];
+        $directories = [$this->config->watchDirectory];
 
-        foreach (glob($glob, GLOB_NOSORT) ?: [] as $path) {
-            if (! is_file($path)) {
-                continue;
+        if ($this->config->dateSubdirectoryFormat !== '') {
+            $initialStart = $now - $this->config->initialLookbackHours * 3600;
+            $resumeStart = $lastScanAt === null
+                ? $initialStart
+                : $lastScanAt - $this->config->overlapHours * 3600;
+            $boundedStart = max($resumeStart, $now - $this->config->maxBackfillHours * 3600);
+            $start = (new DateTimeImmutable('@'.$boundedStart))->setTimezone($timezone)->setTime(0, 0);
+            $end = (new DateTimeImmutable('@'.$now))->setTimezone($timezone)->setTime(0, 0);
+            $directories = [];
+
+            for ($day = $start; $day <= $end; $day = $day->add(new DateInterval('P1D'))) {
+                $directories[] = $this->watchDirectoryFor($day);
             }
+        }
 
-            $modifiedAt = (int) filemtime($path);
-            if ($modifiedAt > $eligibilityCutoff
-                || $modifiedAt > $now - $this->config->minimumFileAgeSeconds) {
-                continue;
+        foreach ($directories as $directory) {
+            $glob = $directory.DIRECTORY_SEPARATOR
+                .$this->config->filenamePrefix.$this->config->filenameSuffixGlob;
+
+            foreach (glob($glob, GLOB_NOSORT) ?: [] as $path) {
+                if (! is_file($path)) {
+                    continue;
+                }
+
+                $modifiedAt = (int) filemtime($path);
+                if ($modifiedAt > $eligibilityCutoff
+                    || $modifiedAt > $now - $this->config->minimumFileAgeSeconds) {
+                    continue;
+                }
+
+                $files[] = new FileCandidate(
+                    $path,
+                    basename($path),
+                    (int) filesize($path),
+                    $modifiedAt,
+                    $modifiedAt,
+                );
             }
-
-            $files[] = new FileCandidate(
-                $path,
-                basename($path),
-                (int) filesize($path),
-                $modifiedAt,
-                $modifiedAt,
-            );
         }
 
         usort($files, static fn (FileCandidate $left, FileCandidate $right): int => [$left->fileTimestamp, $left->name] <=> [$right->fileTimestamp, $right->name]
         );
 
         return $files;
+    }
+
+    private function watchDirectoryFor(DateTimeImmutable $date): string
+    {
+        if ($this->config->dateSubdirectoryFormat === '') {
+            return $this->config->watchDirectory;
+        }
+
+        $subdirectory = $date->format($this->config->dateSubdirectoryFormat);
+        $subdirectory = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $subdirectory);
+
+        return $this->config->watchDirectory.DIRECTORY_SEPARATOR.$subdirectory;
     }
 }

@@ -15,6 +15,7 @@ final readonly class Config
      */
     public function __construct(
         public string $watchDirectory,
+        public string $dateSubdirectoryFormat,
         public string $filenamePrefix,
         public string $filenameSuffixGlob,
         public string $timezone,
@@ -62,6 +63,7 @@ final readonly class Config
 
         $config = new self(
             self::absolute((string) ($watch['directory'] ?? ''), $baseDirectory),
+            (string) ($watch['date_subdirectory_format'] ?? ''),
             (string) ($watch['filename_prefix'] ?? ''),
             (string) ($watch['filename_suffix_glob'] ?? '*'),
             (string) ($watch['timezone'] ?? 'UTC'),
@@ -93,6 +95,17 @@ final readonly class Config
     {
         if ($this->watchDirectory === '' || ! is_dir($this->watchDirectory)) {
             throw new \RuntimeException("Watch directory does not exist: {$this->watchDirectory}");
+        }
+        if ($this->dateSubdirectoryFormat !== '') {
+            $sample = (new \DateTimeImmutable('2026-01-02'))->format($this->dateSubdirectoryFormat);
+            if ($sample === ''
+                || str_starts_with($sample, '/')
+                || str_starts_with($sample, '\\')
+                || preg_match('/(^|[\\\\\/])\.\.([\\\\\/]|$)/', $sample) === 1) {
+                throw new \RuntimeException(
+                    'watch.date_subdirectory_format must produce a relative directory path.',
+                );
+            }
         }
         if (! class_exists(\PDO::class) || ! in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
             throw new \RuntimeException('The pdo_sqlite extension is required.');

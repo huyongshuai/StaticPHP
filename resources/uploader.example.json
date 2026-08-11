@@ -1,6 +1,7 @@
 {
     "watch": {
         "directory": "./files",
+        "date_subdirectory_format": "",
         "filename_prefix": "",
         "filename_suffix_glob": "*",
         "timezone": "Asia/Shanghai",

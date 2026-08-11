@@ -147,3 +147,62 @@ it('scans arbitrary filenames by modification time', function (): void {
         removeTestDirectory($root);
     }
 });
+
+it('scans timestamped files in date subdirectories across midnight', function (): void {
+    $root = createTemporaryDirectory();
+
+    try {
+        $configPath = createTestConfig($root, [
+            'watch' => ['date_subdirectory_format' => 'Y/m/d'],
+        ]);
+        $filesDirectory = $root.'/files';
+        $now = (new DateTimeImmutable(
+            '2026-08-11 01:30:00',
+            new DateTimeZone('Asia/Shanghai'),
+        ))->getTimestamp();
+        $previousDirectory = $filesDirectory.'/2026/08/10';
+        mkdir($previousDirectory, 0755, true);
+        $eligible = $previousDirectory.'/2026081023-report.txt';
+        file_put_contents($eligible, basename($eligible));
+        touch($eligible, $now - 3600);
+
+        $files = (new FileScanner(Config::load($configPath)))->scan(null, $now);
+
+        expect($files)
+            ->toHaveCount(1)
+            ->and($files[0]->path)->toBe($eligible);
+    } finally {
+        removeTestDirectory($root);
+    }
+});
+
+it('scans arbitrary filenames in current date subdirectories', function (): void {
+    $root = createTemporaryDirectory();
+
+    try {
+        $configPath = createTestConfig($root, [
+            'watch' => [
+                'date_subdirectory_format' => 'Y/m/d',
+                'timestamp_mode' => 'modified',
+                'upload_delay_minutes' => 1,
+            ],
+        ]);
+        $now = (new DateTimeImmutable(
+            '2026-08-11 10:10:00',
+            new DateTimeZone('Asia/Shanghai'),
+        ))->getTimestamp();
+        $currentDirectory = $root.'/files/2026/08/11';
+        mkdir($currentDirectory, 0755, true);
+        $eligible = $currentDirectory.'/380GLD19990P0B0000.LOG';
+        file_put_contents($eligible, basename($eligible));
+        touch($eligible, $now - 61);
+
+        $files = (new FileScanner(Config::load($configPath)))->scan(null, $now);
+
+        expect($files)
+            ->toHaveCount(1)
+            ->and($files[0]->path)->toBe($eligible);
+    } finally {
+        removeTestDirectory($root);
+    }
+});
