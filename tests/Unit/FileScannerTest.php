@@ -160,9 +160,10 @@ it('scans timestamped files in date subdirectories across midnight', function ()
             '2026-08-11 01:30:00',
             new DateTimeZone('Asia/Shanghai'),
         ))->getTimestamp();
-        $previousDirectory = $filesDirectory.'/2026/08/10';
+        $previousDirectory = $filesDirectory.DIRECTORY_SEPARATOR.'2026'
+            .DIRECTORY_SEPARATOR.'08'.DIRECTORY_SEPARATOR.'10';
         mkdir($previousDirectory, 0755, true);
-        $eligible = $previousDirectory.'/2026081023-report.txt';
+        $eligible = $previousDirectory.DIRECTORY_SEPARATOR.'2026081023-report.txt';
         file_put_contents($eligible, basename($eligible));
         touch($eligible, $now - 3600);
 
@@ -191,9 +192,10 @@ it('scans arbitrary filenames in current date subdirectories', function (): void
             '2026-08-11 10:10:00',
             new DateTimeZone('Asia/Shanghai'),
         ))->getTimestamp();
-        $currentDirectory = $root.'/files/2026/08/11';
+        $currentDirectory = $root.DIRECTORY_SEPARATOR.'files'
+            .DIRECTORY_SEPARATOR.'2026'.DIRECTORY_SEPARATOR.'08'.DIRECTORY_SEPARATOR.'11';
         mkdir($currentDirectory, 0755, true);
-        $eligible = $currentDirectory.'/380GLD19990P0B0000.LOG';
+        $eligible = $currentDirectory.DIRECTORY_SEPARATOR.'380GLD19990P0B0000.LOG';
         file_put_contents($eligible, basename($eligible));
         touch($eligible, $now - 61);
 
