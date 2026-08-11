@@ -188,12 +188,13 @@ it('scans arbitrary filenames in current date subdirectories', function (): void
                 'upload_delay_minutes' => 1,
             ],
         ]);
+        $filesDirectory = $root.'/files';
         $now = (new DateTimeImmutable(
             '2026-08-11 10:10:00',
             new DateTimeZone('Asia/Shanghai'),
         ))->getTimestamp();
-        $currentDirectory = $root.DIRECTORY_SEPARATOR.'files'
-            .DIRECTORY_SEPARATOR.'2026'.DIRECTORY_SEPARATOR.'08'.DIRECTORY_SEPARATOR.'11';
+        $currentDirectory = $filesDirectory.DIRECTORY_SEPARATOR.'2026'
+            .DIRECTORY_SEPARATOR.'08'.DIRECTORY_SEPARATOR.'11';
         mkdir($currentDirectory, 0755, true);
         $eligible = $currentDirectory.DIRECTORY_SEPARATOR.'380GLD19990P0B0000.LOG';
         file_put_contents($eligible, basename($eligible));
