@@ -1,0 +1,19 @@
+tests/Unit/FileScannerTest.php
+  s_741c05288e5651::t_7a8c041d4c5475 191,196-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.21",
+  "base_commit_sha": "82455b8ce7b2bb122d45c65725b257419157040b",
+  "prompts": {},
+  "sessions": {
+    "s_741c05288e5651": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019fee9d-a902-7772-8177-038b6690f58a",
+        "model": "unknown"
+      },
+      "human_author": "胡永帅 <7777777@163.com>"
+    }
+  }
+}
